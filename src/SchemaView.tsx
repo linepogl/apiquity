@@ -143,7 +143,7 @@ function Details({ node, description, hideDefault }: { node: SchemaNode; descrip
             </>
           )}
           {s.const !== undefined && <MetaRow label="const" value={s.const} />}
-          {showsDefault(s, direction) && !hideDefault && <MetaRow label="default" value={s.default} />}
+          {showsDefault(s, direction) && !hideDefault && <MetaRow label="value when undefined" value={s.default} />}
           {example !== undefined && <MetaRow label="example" value={example} />}
         </div>
       )}

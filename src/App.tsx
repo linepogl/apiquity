@@ -380,11 +380,11 @@ function useScrollSelectedIntoView(selected: unknown) {
   }, [selected]);
 }
 
-/** An endpoint's tabs: Request, one per response, then Try (call the endpoint). */
+/** An endpoint's tabs: Request, one per response, then Try (call the endpoint). A webhook is called by the API, not tried. */
 const endpointTabIds = (doc: OpenApiDoc, ep: Endpoint) => [
   REQUEST_TAB,
   ...responses(doc, ep).map((r) => (r.status === "default" ? "response" : `response-${r.status}`)),
-  TRY_TAB,
+  ...(ep.webhook ? [] : [TRY_TAB]),
 ];
 
 /** An operation's tabs: one per message. */
@@ -401,9 +401,9 @@ function EndpointRow({ doc, ep, selected, tab }: { doc: OpenApiDoc; ep: Endpoint
   const cls = [isSelected && "selected", ep.op.deprecated && "deprecated"].filter(Boolean).join(" ");
   return (
     <li class={cls}>
-      <a href={linkTo(anchor, endpointTabIds(doc, ep), tab)} aria-current={isSelected ? "true" : undefined}>
+      <a href={linkTo(anchor, endpointTabIds(doc, ep), tab)} title={ep.webhook ? "Webhook" : undefined} aria-current={isSelected ? "true" : undefined}>
         <span class={`method m-${ep.method}`}>{ep.method.toUpperCase()}</span>
-        <code class="path">{ep.path}</code>
+        <EndpointName ep={ep} />
       </a>
     </li>
   );
@@ -416,6 +416,17 @@ function EnvelopeIcon() {
       <rect class="op-icon-paper" x="0.75" y="0.75" width="16.5" height="11.5" rx="1.5" stroke="currentColor" stroke-width="1.5" />
       <path d="M1.5 1.5 9 7.5l7.5-6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
     </svg>
+  );
+}
+
+/** An endpoint's path, or a webhook's name after an envelope: a webhook is a message the API sends. */
+function EndpointName({ ep }: { ep: Endpoint }) {
+  if (!ep.webhook) return <code class="path">{ep.path}</code>;
+  return (
+    <span class="op-name">
+      <EnvelopeIcon />
+      <code class="path">{ep.path}</code>
+    </span>
   );
 }
 
@@ -462,7 +473,7 @@ function ApiList({ openapi, asyncapi, selected, selectedOp, tab, query = "" }: {
   };
   for (const g of openapi ? groupByTag(openapi) : []) {
     for (const ep of g.endpoints) {
-      if (!matches(query, [g.tag, ep.method, ep.path, ep.op.summary, ep.op.operationId])) continue;
+      if (!matches(query, [g.tag, ep.method, ep.path, ep.op.summary, ep.op.operationId, ep.webhook ? "webhook" : undefined])) continue;
       const sec = section(g.tag);
       sec.description ??= g.description;
       sec.endpoints.push(ep);
@@ -666,7 +677,7 @@ function ResponsePanel({ doc, response }: { doc: OpenApiDoc; response: ApiRespon
 function EndpointPanel({ doc, ep, tab, specUrl }: { doc: OpenApiDoc; ep: Endpoint; tab?: string; specUrl: string }) {
   const list = responses(doc, ep);
   const tabIds = endpointTabIds(doc, ep);
-  const tryIndex = tabIds.length - 1;
+  const tryIndex = ep.webhook ? -1 : tabIds.length - 1;
   // Unknown or missing tab in the URL -> Request.
   const selectedTab = Math.max(0, tabIds.indexOf(tab ?? REQUEST_TAB));
   // Tab switches stay out of the back/forward history.
@@ -677,7 +688,8 @@ function EndpointPanel({ doc, ep, tab, specUrl }: { doc: OpenApiDoc; ep: Endpoin
     <article class="panel">
       <h2 class="panel-title">
         <span class={`method m-${ep.method}`}>{ep.method.toUpperCase()}</span>
-        <code class="path">{ep.path}</code>
+        <EndpointName ep={ep} />
+        {ep.webhook && <span class="badge">webhook</span>}
         {ep.op.deprecated && <span class="badge">deprecated</span>}
       </h2>
       {ep.op.summary && <p class="panel-summary">{ep.op.summary}</p>}
@@ -688,7 +700,7 @@ function EndpointPanel({ doc, ep, tab, specUrl }: { doc: OpenApiDoc; ep: Endpoin
         className="endpoint-tabs"
         selected={selectedTab}
         onSelect={selectTab}
-        labels={["Request", ...list.map((r) => (r.status === "default" ? "Response" : `Response ${r.status}`)), "Try"]}
+        labels={["Request", ...list.map((r) => (r.status === "default" ? "Response" : `Response ${r.status}`)), ...(ep.webhook ? [] : ["Try"])]}
         tabClass={(i) => (i === 0 ? "" : i === tryIndex ? "try-tab" : statusClass(list[i - 1].status))}
         render={(i) =>
           i === 0 ? (

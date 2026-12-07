@@ -47,6 +47,8 @@ export interface OpenApiDoc {
   info: { title: string; version: string; description?: string };
   tags?: { name: string; description?: string }[];
   paths?: Record<string, Record<string, unknown>>;
+  /** Requests the API sends to its clients, by name (OpenAPI 3.1). Listed like the endpoints. */
+  webhooks?: Record<string, Record<string, unknown>>;
 }
 
 export const HTTP_METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace"] as const;
@@ -54,8 +56,11 @@ export type HttpMethod = (typeof HTTP_METHODS)[number];
 
 export interface Endpoint {
   method: HttpMethod;
+  /** The path, or the webhook's name. */
   path: string;
   op: Operation;
+  /** A webhook: a request the API sends, not one it receives. */
+  webhook?: boolean;
   /** Parameters declared on the path item, shared by all its operations. */
   pathParameters?: unknown[];
 }
@@ -66,14 +71,21 @@ export interface EndpointGroup {
   endpoints: Endpoint[];
 }
 
+/** The operations of the paths, then those of the webhooks. Path items may be `$ref`s. */
 export function listEndpoints(doc: OpenApiDoc): Endpoint[] {
   const out: Endpoint[] = [];
-  for (const [path, item] of Object.entries(doc.paths ?? {})) {
-    for (const method of HTTP_METHODS) {
-      const op = item[method] as Operation | undefined;
-      if (op) out.push({ method, path, op, pathParameters: item.parameters as unknown[] | undefined });
+  const add = (items: Record<string, unknown> | undefined, webhook: boolean) => {
+    for (const [path, raw] of Object.entries(items ?? {})) {
+      const item = deref<Record<string, unknown>>(doc, raw).value;
+      if (!item || typeof item !== "object") continue;
+      for (const method of HTTP_METHODS) {
+        const op = item[method] as Operation | undefined;
+        if (op) out.push({ method, path, op, pathParameters: item.parameters as unknown[] | undefined, ...(webhook && { webhook }) });
+      }
     }
-  }
+  };
+  add(doc.paths, false);
+  add(doc.webhooks, true);
   return out;
 }
 
@@ -101,9 +113,12 @@ export function groupByTag(doc: OpenApiDoc): EndpointGroup[] {
 /** Name of the group of untagged endpoints: none, so that it is shown without a heading, first. */
 export const UNTAGGED = "";
 
-/** URL anchor for an endpoint, e.g. "get/api/vehicles/{id}". Method + path is unique within a document. */
+/**
+ * URL anchor for an endpoint, e.g. "get/api/vehicles/{id}", or for a webhook, e.g. "webhook/post/new_pet".
+ * Method + path is unique within a document; paths start with `/`, so webhooks' anchors can't collide with them.
+ */
 export function endpointAnchor(ep: Endpoint): string {
-  return ep.method + ep.path;
+  return ep.webhook ? `webhook/${ep.method}/${ep.path}` : ep.method + ep.path;
 }
 
 /** Effective parameters: path-item ones, overridden by operation ones with the same name + location. */

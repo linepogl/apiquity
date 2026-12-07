@@ -88,7 +88,7 @@ section > .endpoints:first-child { margin-top: 28px; }
 .panel-title { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 16px; font-size: 1.1rem; }
 .panel-title .path { font-size: 1.05rem; }
 .panel-summary { font-size: 1.05rem; margin: 0 0 12px; }
-.description { white-space: pre-wrap; line-height: 1.5; }
+.description { font-size: .85rem; line-height: 1.45; white-space: pre-wrap; }
 .empty { color: var(--muted); font-style: italic; }
 /* The main area needs at least 900px: below 360 + 900px (the viewer's width, not the window's, so
    this also holds when it is embedded), the list column is hidden and the main area takes it all. */
