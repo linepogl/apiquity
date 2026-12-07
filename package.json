@@ -1,6 +1,6 @@
 {
   "name": "@linepogl/apiquity",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "description": "A web component that displays OpenAPI and AsyncAPI documents.",
   "license": "MIT",
   "repository": {
